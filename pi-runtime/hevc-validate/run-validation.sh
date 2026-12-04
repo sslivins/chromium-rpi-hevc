@@ -94,8 +94,10 @@ for svc in $AGORA_SERVICES; do
   fi
 done
 
+FETCHED_DIR=""
 restore_agora() {
   local rc=$?
+  [ -n "$FETCHED_DIR" ] && rm -rf "$FETCHED_DIR"
   for svc in $WAS_ACTIVE; do
     if ! systemctl is-active --quiet "$svc" 2>/dev/null; then
       echo "restoring $svc"
@@ -128,7 +130,10 @@ before_ver="$(dpkg-query -W -f='${Version}' chromium 2>/dev/null || echo none)"
 
 if [ -n "$TAG" ] && [ -z "$DEB_DIR" ]; then
   say "stage 1: fetching release $TAG"
-  DEB_DIR="/var/tmp/hevc-debs/$TAG"
+  # A fresh private dir per run: only the four debs fetch_release.py verified
+  # in this run can be installed, never a stale file from an earlier fetch.
+  DEB_DIR="$(mktemp -d /var/tmp/hevc-debs.XXXXXX)" || { fail "mktemp failed"; exit 2; }
+  FETCHED_DIR="$DEB_DIR"
   python3 "$HERE/fetch_release.py" --tag "$TAG" --dest "$DEB_DIR" || {
     fail "could not fetch/verify release $TAG"; exit 2; }
 fi
@@ -153,7 +158,11 @@ if [ -n "$DEB_DIR" ]; then
 fi
 
 after_ver="$(dpkg-query -W -f='${Version}' chromium 2>/dev/null || echo none)"
-if [ "$after_ver" = "none" ]; then
+if [ -n "$CHROMIUM_BIN" ]; then
+  # Smoke: the raw binary is what is tested; no installed package is needed.
+  [ -x "$CHROMIUM_BIN" ] || { fail "--chromium $CHROMIUM_BIN is not executable"; exit 2; }
+  after_ver="raw:$CHROMIUM_BIN"
+elif [ "$after_ver" = "none" ]; then
   fail "no chromium package installed"; exit 2
 fi
 echo "chromium: $before_ver -> $after_ver"

@@ -98,6 +98,11 @@ RUN="$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N2 -tx1 /dev/urandom | tr -d ' \n')"
 RUNDIR="$BASE/$RUN"
 REMOTE="bash $RUNDIR/harness/pi-validate-remote.sh"
 : "${OUT:=$STATE_DIR/pi-validate/$RUN}"
+# Evidence is only ever read from a directory this run created, so a stale
+# report from an earlier run can never be presented as this run's.
+if [ -e "$OUT" ] && [ -n "$(ls -A "$OUT" 2>/dev/null)" ]; then
+    err "--out $OUT already exists and is not empty; pick a new directory"; exit 2
+fi
 mkdir -p "$OUT" || exit 2
 LOG="$OUT/pi-validate.log"
 exec > >(tee -a "$LOG") 2>&1
@@ -160,6 +165,7 @@ root() {
 
 HPID=""
 RELEASED=0
+UNITS_FAILED=""
 cleanup() {
     local rc=$?
     trap - EXIT INT TERM HUP
@@ -168,13 +174,21 @@ cleanup() {
         local line
         while IFS= read -r -t 180 line <&"$HOLD_OUT"; do
             printf '[pi] %s\n' "$line" >>"$OUT/holder.log"
-            case "$line" in KEPT=*) echo "kept on the Pi: ${line#KEPT=}" ;; RELEASED) RELEASED=1; break ;; esac
+            case "$line" in
+                KEPT=*) echo "kept on the Pi: ${line#KEPT=}" ;;
+                UNITS_FAILED=*) UNITS_FAILED="${line#UNITS_FAILED=}" ;;
+                RELEASED) RELEASED=1; break ;;
+            esac
         done
-        if [ "$RELEASED" = 1 ]; then
+        if [ "$RELEASED" = 1 ] && [ -z "$UNITS_FAILED" ]; then
             echo "Pi lock released, workdir removed, agora units restored"
+        elif [ "$RELEASED" = 1 ]; then
+            err "TEARDOWN FAILED: not active on the Pi after cleanup: $UNITS_FAILED (start them by hand: sudo systemctl start $UNITS_FAILED)"
+            [ "$rc" -eq 0 ] && rc=2
         else
-            echo "WARNING: no RELEASED from the Pi holder; check with: ssh $HOST bash $RUNDIR/harness/pi-validate-remote.sh status" >&2
+            err "TEARDOWN UNCONFIRMED: no RELEASED from the Pi holder; check with: ssh $HOST bash $RUNDIR/harness/pi-validate-remote.sh status"
             kill "$HPID" 2>/dev/null
+            [ "$rc" -eq 0 ] && rc=2
         fi
         wait "$HPID" 2>/dev/null
     elif [ "${STAGED:-0}" = 1 ]; then
@@ -325,17 +339,19 @@ vr=$?
 echo "runner rc $vr"
 
 # ----------------------------------------------------------- collect
-pi "tar -C $RUNDIR/diag -cf - report.json evidence.json codecs.txt 2>/dev/null" </dev/null \
-    | tar -xf - -C "$OUT" 2>/dev/null
-if [ ! -s "$OUT/evidence.json" ]; then
-    err "no evidence.json from the Pi"
+pi "tar -C $RUNDIR/diag -cf - report.json evidence.json codecs.txt" </dev/null \
+    | tar -xf - -C "$OUT"
+cr=("${PIPESTATUS[@]}")
+if [ "${cr[0]}" -ne 0 ] || [ "${cr[1]}" -ne 0 ] || [ ! -s "$OUT/evidence.json" ]; then
+    err "could not collect this run's report/evidence from the Pi (ssh tar ${cr[0]}, local tar ${cr[1]})"
     [ "$vr" -eq 1 ] && exit 1
     exit 2
 fi
 say "result"
-"$PY" - "$(lp "$OUT/evidence.json")" <<'PY'
+"$PY" - "$(lp "$OUT/evidence.json")" "$RUN" "$vr" <<'PY'
 import json, sys
 e = json.load(open(sys.argv[1], encoding="utf-8"))
+run, vr = sys.argv[2], int(sys.argv[3])
 print(f"run {e.get('run_id')}  kernel {e.get('kernel')}  chromium {e.get('chromium_version')}")
 for c in e.get("clips", []):
     print(f"  {str(c.get('label')):6s} {'PASS' if c.get('pass') else 'FAIL'}  "
@@ -344,7 +360,18 @@ for k, v in (e.get("build_ids") or {}).items():
     print(f"  Build ID {k}: {v}")
 print(f"  expected:     {e.get('expected_build_id')}")
 print(f"EVIDENCE: {e.get('verdict')}")
+if e.get("run_id") != run:
+    print(f"pi-validate: evidence run_id {e.get('run_id')!r} != this run {run!r}", file=sys.stderr)
+    sys.exit(3)
+if vr == 0 and e.get("verdict") != "PASS":
+    print("pi-validate: runner said good but evidence verdict is not PASS", file=sys.stderr)
+    sys.exit(3)
 PY
+pr=$?
+if [ "$pr" -ne 0 ]; then
+    err "evidence check failed (rc $pr); not reporting GOOD"
+    [ "$vr" -eq 0 ] && vr=1
+fi
 echo "report: $OUT/report.json   evidence: $OUT/evidence.json"
 case "$vr" in
     0) echo "RESULT: GOOD" ;;

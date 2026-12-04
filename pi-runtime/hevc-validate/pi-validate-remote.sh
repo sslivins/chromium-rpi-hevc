@@ -77,14 +77,19 @@ stop_runner() { # RUNDIR
     return 0
 }
 
-restore_units() { # "unit unit"
-    local u
+restore_units() { # "unit unit" -> 0 only if every unit is active afterwards
+    local u bad=""
     for u in $1; do
         if ! systemctl is-active --quiet "$u"; then
             echo "restoring $u"
             systemctl start "$u" || echo "WARNING: could not start $u"
         fi
     done
+    sleep 2
+    for u in $1; do systemctl is-active --quiet "$u" || bad="$bad $u"; done
+    [ -z "$bad" ] && return 0
+    echo "UNITS_FAILED=${bad# }"
+    return 1
 }
 
 # ------------------------------------------------------------------ hold
