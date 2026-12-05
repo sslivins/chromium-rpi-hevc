@@ -31,7 +31,26 @@ correct at 8 bits by construction, so `wp8` passing while `wp10` fails means
 the fault is specific to the bit-depth handling rather than to weighted
 prediction in general.
 
-## Validating a whole release in one command
+## Release acceptance: `scripts/pi-validate.sh` (from the laptop)
+
+Release acceptance runs from the laptop with `scripts/pi-validate.sh`
+(`--smoke TARBALL`, `--debs DIR` or `--tag TAG`, always with
+`--build-id`). See "Bumping to a new chromium version" step 6 in
+`docs/upstream-source-pinning.md`. It stages this directory onto the Pi
+under `/var/tmp/crh-validate/RUN/` and takes a lock there. Before
+installing anything it checks free space, the package metadata and the
+Build ID. It then runs `run-validation.sh` under that lock and has
+`evidence.py` apply the evidence standard (5/5 PASS, zero fallback,
+`/dev/video19`, deb and installed Build ID match). It copies
+`report.json`/`evidence.json` back to
+`$CRH_STATE_DIR/pi-validate/RUN/` and always cleans the Pi up. The run
+id is in both JSON files, so evidence can't be mixed up between runs.
+
+`run-validation.sh` below is the on-Pi engine. Running it by hand is
+fine for diagnosis, but it is **not** release acceptance: it doesn't
+check Build IDs, take the lock or clean up apt caches.
+
+## Running the harness by hand on the Pi
 
 ```bash
 sudo ./run-validation.sh \
@@ -39,11 +58,13 @@ sudo ./run-validation.sh \
 sudo ./run-validation.sh                # just test what is already installed
 ```
 
-This is the entry point to use when a new build appears. It installs any
-missing harness dependencies, fetches and **sha256-verifies** the release's
-runtime debs against the digests published in the release notes, generates
-any missing clips, then runs the codec probe and the full playback gate and
-prints a verdict:
+This installs any missing harness dependencies. With `--tag`, it
+fetches the release's runtime debs into a fresh private directory,
+**sha256-verifies** them against the digests published in the release
+notes, and installs exactly that verified set. It then generates any
+missing clips, runs the codec probe and the full playback gate, and
+prints a verdict. With `--chromium PATH` it tests that raw binary and
+doesn't need an installed package:
 
 ```
 PASS  8bit    baseline 8-bit HEVC hardware decode

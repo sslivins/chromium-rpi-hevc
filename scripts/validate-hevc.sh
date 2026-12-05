@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 #
+# NOT RELEASE ACCEPTANCE. This is a legacy diagnostic. Release acceptance is
+# scripts/pi-validate.sh (laptop), which gates on the Build ID and the 5/5
+# evidence standard; see docs/release-validation-checklist.md.
+#
 # validate-hevc.sh — on-device HEVC render validation for chromium-rpi-hevc.
 #
 # Runs on a Raspberry Pi 5 running the agora player stack. For each test clip
@@ -22,6 +26,7 @@
 #   PARK_ASSET  (default Goodwill_Mens.png) asset to leave playing at the end
 #
 set -u
+echo "validate-hevc.sh: legacy diagnostic, not release acceptance (use scripts/pi-validate.sh)" >&2
 
 VIDEO_DIR="${VIDEO_DIR:-/opt/agora/assets/videos}"
 STATE_FILE="${STATE_FILE:-/opt/agora/state/desired.json}"

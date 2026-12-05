@@ -1,0 +1,26 @@
+{
+ "tag_name": "chromium-156.0.8078.79-1-rpt1-hevc1",
+ "body": "Chromium **156.0.8078.79-1~deb13u1+rpt1** (Raspberry Pi OS trixie) with the HEVC stateless-V4L2 patchset, rev 1 on this base.\n\nCloses the RPi bump to 156.0.8078.79 (#89), an upstream point release with CVE fixes. It also includes RPi's 156.0.8078.73+rpt2 change (#88): arm64 now links with `--fix-cortex-a53-843419` (Pi 3 / Zero 2 W / CM3 erratum). RPi added patches of its own (stateful V4L2 poll re-arm after POLLERR, sandbox fcntl dupfd query, two upstream fixes); all 20 local HEVC patches re-applied with zero fuzz.\n\nBuild change: RPi replaced Debian's GN-level `pre-gen.patch` with a `deb_pre_gen.py add-ninja-hooks` step after `gn gen`. `cli.sh`'s configure target now copies every recipe line before `ninja` from upstream, so fast builds use the pre-generated outputs too.\n\nValidated on Pi 5 (Raspberry Pi OS trixie, kernel 6.18.39+rpt-rpi-2712, Mesa 26.2.0): all 5 HEVC fixture clips (8-bit, 10-bit, HDR, weighted-prediction 8/10-bit) PASS with hardware V4L2 decode (`/dev/video19`, zero software-fallback hits), both as the raw binary and via these installed .debs (build ID 7f1f6c62df71732555b13d3f4d06ca77002e5fb3).\n\nInstall: `sudo apt-get install ./*.deb`\n\n```\n18cabcd5112469256ae5ceafed989e735f62d0691a75c0d5387ed758598edf1d  chromium_156.0.8078.79-1~deb13u1+rpt1_arm64.deb\n462cc6d18c80f5fd6d1181df4db005ed1363394a58bd7309761a204e2316f8af  chromium-common_156.0.8078.79-1~deb13u1+rpt1_arm64.deb\n3bee119040cb99963ce397d7eac4a159ccec5537bf2ac10cb022880ff3f628d8  chromium-l10n_156.0.8078.79-1~deb13u1+rpt1_all.deb\n038cd0322fcdd7ac2db9b05dda62fc13d82e88b9044fbee6be1efdd5e4eb7211  chromium-sandbox_156.0.8078.79-1~deb13u1+rpt1_arm64.deb\n```\n",
+ "assets": [
+  {
+   "name": "chromium-common_156.0.8078.79-1.deb13u1+rpt1_arm64.deb",
+   "size": 36694452,
+   "browser_download_url": "https://github.com/sslivins/chromium-rpi-hevc/releases/download/chromium-156.0.8078.79-1-rpt1-hevc1/chromium-common_156.0.8078.79-1.deb13u1%2Brpt1_arm64.deb"
+  },
+  {
+   "name": "chromium-l10n_156.0.8078.79-1.deb13u1+rpt1_all.deb",
+   "size": 8915612,
+   "browser_download_url": "https://github.com/sslivins/chromium-rpi-hevc/releases/download/chromium-156.0.8078.79-1-rpt1-hevc1/chromium-l10n_156.0.8078.79-1.deb13u1%2Brpt1_all.deb"
+  },
+  {
+   "name": "chromium-sandbox_156.0.8078.79-1.deb13u1+rpt1_arm64.deb",
+   "size": 163204,
+   "browser_download_url": "https://github.com/sslivins/chromium-rpi-hevc/releases/download/chromium-156.0.8078.79-1-rpt1-hevc1/chromium-sandbox_156.0.8078.79-1.deb13u1%2Brpt1_arm64.deb"
+  },
+  {
+   "name": "chromium_156.0.8078.79-1.deb13u1+rpt1_arm64.deb",
+   "size": 79079368,
+   "browser_download_url": "https://github.com/sslivins/chromium-rpi-hevc/releases/download/chromium-156.0.8078.79-1-rpt1-hevc1/chromium_156.0.8078.79-1.deb13u1%2Brpt1_arm64.deb"
+  }
+ ]
+}

@@ -13,6 +13,7 @@ Run as root:
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
@@ -71,11 +72,19 @@ setInterval(probe, 1000);
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--workdir", default="/tmp/hevc-codec-probe",
+                    help="scratch dir; the sway runtime dir is WORKDIR-sway")
+    ap.add_argument("--chromium", default=CHROMIUM,
+                    help="chromium binary to probe (default: the installed one)")
+    args = ap.parse_args()
+
     if os.geteuid() != 0:
         log("must run as root (needs DRM master)")
         return 2
 
-    workdir = Path("/tmp/hevc-codec-probe")
+    chromium = str(Path(args.chromium).resolve())
+    workdir = Path(args.workdir).resolve()
     if workdir.exists():
         shutil.rmtree(workdir, ignore_errors=True)
     workdir.mkdir(parents=True)
@@ -84,12 +93,12 @@ def main() -> int:
 
     stop_agora()
     kill_stale_sessions()
-    sway = Sway(Path("/tmp/hevc-codec-probe-sway"))
+    sway = Sway(Path(str(workdir) + "-sway"))
     title = None
     try:
         sway.start()
         cmd = [
-            CHROMIUM,
+            chromium,
             "--no-sandbox",
             "--no-first-run",
             "--kiosk",

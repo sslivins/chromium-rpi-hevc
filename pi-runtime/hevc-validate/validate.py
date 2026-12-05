@@ -510,6 +510,11 @@ def main() -> int:
         default=[],
         help="drop any baked-in chromium switch starting with this prefix (repeatable)",
     )
+    ap.add_argument(
+        "--run-id", default="",
+        help="opaque id copied into the report, so a caller can tell its own "
+             "report from a stale one (pi-validate.sh)",
+    )
     args = ap.parse_args()
 
     CHROMIUM = str(Path(args.chromium).resolve())
@@ -538,11 +543,15 @@ def main() -> int:
         "chromium_binary": CHROMIUM,
         "kernel": run(["uname", "-r"]).stdout.strip(),
         "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "started_epoch": time.time(),
+        "run_id": args.run_id,
         "results": [],
     }
 
     stopped = stop_agora()
-    sway = Sway(Path("/tmp/hevc-validate-sway"))
+    # Sibling of the workdir (the default stays /tmp/hevc-validate-sway), so a
+    # scoped --workdir keeps every file this run creates under one parent.
+    sway = Sway(Path(str(workdir.resolve()) + "-sway"))
     try:
         sway.start()
         for label, clip, profile in clips:

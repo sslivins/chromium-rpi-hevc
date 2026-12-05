@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 #
+# NOT RELEASE ACCEPTANCE. This is a legacy diagnostic. Release acceptance is
+# scripts/pi-validate.sh (laptop), which gates on the Build ID and the 5/5
+# evidence standard; see docs/release-validation-checklist.md.
+#
 # validate-hevc.sh — on-device HEVC decode/render validation for the
 # custom chromium-rpi-hevc build on a Pi5 kiosk.
 #
@@ -28,6 +32,7 @@
 # Safe to re-run; restores the normal kiosk image + agora-cms-client on exit.
 
 set -u
+echo "validate-hevc.sh: legacy diagnostic, not release acceptance (use scripts/pi-validate.sh)" >&2
 
 ASSET_DIR="/opt/agora/assets/videos"
 STATE_DIR="/opt/agora/state"
