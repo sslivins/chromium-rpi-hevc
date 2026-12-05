@@ -1,13 +1,13 @@
 # Upstream source pinning
 
 This repo's build is **fully pinned** to a single Chromium upstream
-version: `1:156.0.8078.79-1~deb13u1+rpt1`. This is a point-release rebase
-from `156.0.8078.73-1~deb13u1+rpt1` (CVE fixes; it also carries RPi's
-`.73+rpt2` change, linking arm64 with `--fix-cortex-a53-843419`).
-RPi-Distro added two of its own patches
-(`rpi/v4l2-stateful-rearm-poll-after-pollerr`,
-`rpi/sandbox-allow-fcntl-dupfd-query`) and two `upstream/` patches; all
-local HEVC patches re-applied with zero fuzz.
+version: `1:156.0.8078.129-1~deb13u1+rpt1`. This is a point-release rebase
+from `156.0.8078.79-1~deb13u1+rpt1` (CVE fixes), skipping RPi's `.108`
+and `.114`. RPi-Distro added `disable/ntp-dummy-module.patch`, an
+`override_dh_install: dh_install -X.so.TOC` target and an
+`enable_mojom_message_id_scrambling` define that only applies to
+component builds (armhf), so `build/cli.sh` needed no change. All local
+HEVC patches re-applied with zero fuzz and zero offset.
 
 156.0.8078.79 replaced Debian's GN-level `pre-gen.patch` with a
 `deb_pre_gen.py add-ninja-hooks` step that runs after `gn gen` in
@@ -24,8 +24,8 @@ idempotent; both still hold.
 The five 1080p HEVC fixture checks on Pi 5 (8-bit, 10-bit, HDR-coded, and
 weighted-prediction 8-bit/10-bit) all passed on this build, both as a raw
 `out/Release/chrome` binary and via the installed Debian packages on
-Pi100, with hardware V4L2 decode confirmed (`/dev/media2`, `/dev/video19`
-held open, no software-fallback log hits). This does **not** establish
+Pi100, with hardware V4L2 decode confirmed (`/dev/video19` and its media
+node held open, no software-fallback log hits). This does **not** establish
 interactive GeForce NOW gameplay, 4K decoding, or HDR display output. See
 the binary release notes for packaged-artifact verification and release
 status.
@@ -48,7 +48,7 @@ locked.
 
 | Input | What it is | Where the pin lives |
 |---|---|---|
-| Chromium source (`*.orig.tar.xz`, ~920 MiB) | Google's chromium tarball as repackaged by RPi-Distro | This repo's GitHub Release `upstream-source-156.0.8078.79-1-deb13u1-rpt1`, with SHA256 in `build/cli.sh` |
+| Chromium source (`*.orig.tar.xz`, ~920 MiB) | Google's chromium tarball as repackaged by RPi-Distro | This repo's GitHub Release `upstream-source-156.0.8078.129-1-deb13u1-rpt1`, with SHA256 in `build/cli.sh` |
 | Chromium pre-gen source (`*.orig-pre-gen.tar.xz`, ~15 MB) | Second orig component introduced by the 151.x `.dsc` and still present in 152.x (multi-tarball Debian format 3.0 quilt); holds pre-generated files not in the main orig tarball | Same release, same SHA256 enforcement |
 | RPi debian/ overlay (`*.debian.tar.xz`, ~560 KB) | RPi-Distro's `debian/` packaging directory: `debian/rules`, ~100 packaging patches, etc. | Same release, same SHA256 enforcement |
 | Base Docker image | `debian:trixie` userland | Multi-arch manifest digest in `build/Dockerfile`'s `FROM` line |
