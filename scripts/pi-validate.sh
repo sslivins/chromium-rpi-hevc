@@ -236,7 +236,8 @@ case "$MODE" in
         ;;
     smoke)
         [ -f "$SRC" ] || fail2 "--smoke: no such file: $SRC"
-        NEED1="$(tar -tvzf "$SRC" | awk '{s += $3} END {printf "%d", s}')" || fail2 "cannot list $SRC"
+        # stdin, not -f: GNU tar reads "C:\..." (a Windows path) as host:file.
+        NEED1="$(tar -tvzf - <"$SRC" | awk '{s += $3} END {printf "%d", s}')" || fail2 "cannot list $SRC"
         echo "smoke tarball: $(wc -c <"$SRC") bytes packed, $NEED1 bytes extracted"
         ;;
 esac
