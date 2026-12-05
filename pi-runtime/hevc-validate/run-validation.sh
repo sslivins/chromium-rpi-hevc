@@ -58,6 +58,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+if [ -n "$TAG" ] && [ -n "$DEB_DIR" ]; then
+  echo "--tag and --debs are mutually exclusive" >&2
+  exit 2
+fi
+
 if [ "$(id -u)" -ne 0 ]; then
   echo "must run as root (needs dpkg, systemctl, DRM master)" >&2
   exit 2

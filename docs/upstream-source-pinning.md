@@ -165,64 +165,65 @@ re-base our patches onto it:
    constants need a manual edit (the helper refuses unknown shapes).
 4. **Update the `debian:trixie` manifest digest** in `build/Dockerfile`
    if the base image has rolled.
-5. **Build on the VM with `scripts/vm-run.sh`** (one fresh root per
-   version, e.g. `~/chromium154-57`). Bring the VM up and down from the
-   laptop with `scripts/vm.sh`:
+5. **Build, validate and publish, in this order.** One fresh build
+   root per version (e.g. `~/chromium154-57`). `vm.sh` runs on the
+   laptop, `vm-run.sh` on the VM, and `pi-validate.sh` on the laptop:
 
    ```bash
-   scripts/vm.sh up              # adds this IP to the NSG only if missing, starts, waits for SSH
-   scripts/vm.sh up --cidr P/N   # on the MS VPN (rotating Azure egress); never /0 or *
-   scripts/vm.sh status
-   ```
-
-   On the VM:
-
-   ```bash
+   # laptop: bring the VM up (adds this IP to the NSG only if missing)
+   scripts/vm.sh up                 # on the MS VPN: scripts/vm.sh up --cidr P/N (never /0 or *)
+   # VM:
    scripts/vm-run.sh ~/chromium154-57 fetch
-   scripts/vm-run.sh ~/chromium154-57 patch            # strict zero-fuzz
-   scripts/vm-run.sh --detach ~/chromium154-57 fast    # prints `run: RUN`; ~90 min cold
-   scripts/vm-run.sh ~/chromium154-57 smoke-tarball    # logs the smoke binary's `build id:`
+   scripts/vm-run.sh ~/chromium154-57 patch             # strict zero-fuzz
+   scripts/vm-run.sh --detach ~/chromium154-57 fast     # prints `run: RUN`; ~90 min cold
+   # laptop: wait for it, using the id --detach printed
+   scripts/vm.sh wait --run RUN '~/chromium154-57'
+   # VM: raw-binary tarball; note the `build id:` it logs (smoke id)
+   scripts/vm-run.sh ~/chromium154-57 smoke-tarball
+   # laptop: copy the tarball over, then the first five-clip run
+   scripts/pi-validate.sh --smoke chromium-<ver>-smoketest.tar.gz --build-id <smoke id>
+   # VM: package (relinks, so the STAGE 7 Build ID differs from the smoke id)
    CHROMIUM_DEBS_CONFIRM=1 scripts/vm-run.sh --detach ~/chromium154-57 debs
+   # laptop:
+   scripts/vm.sh wait --run RUN2 '~/chromium154-57'   # STAGE 6/7 must say ok
+   # laptop: copy the 4 debs over, then the second five-clip run
+   scripts/pi-validate.sh --debs <dir with exactly the 4 debs> --build-id <STAGE 7 id>
+   # VM: publish (try --dry-run first)
+   scripts/publish-release.sh --notes-file notes.md ~/chromium154-57
+   # laptop: the published release itself, sha256-verified
+   scripts/pi-validate.sh --tag chromium-<ver>-rptN-hevcM --build-id <STAGE 7 id>
+   # clean up: delete the smoke tarball from the VM out/ and the laptop, then
+   scripts/vm.sh down
    ```
 
-   Follow a detached run from the laptop with the id `--detach`
-   printed: `scripts/vm.sh wait --run RUN '~/chromium154-57'`. It exits
-   with the build's own rc (3 lost, 4 unknown run, 5 gave up). The run
-   record is in `ROOT/.vm-run/RUN/` (log, rc). The run id is fixed at
-   launch, so a second launch never rebinds a waiter.
+   **`vm.sh wait`** exits with the build's own rc (3 lost, 4 unknown
+   run, 5 gave up). The run record is in `ROOT/.vm-run/RUN/` (log, rc).
+   The run id is fixed at launch, so a later launch never rebinds a
+   waiter.
 
-   When done: `scripts/vm.sh down`. It refuses while a build runs on
-   the VM (`--force` skips only that check), puts the NSG back to what
-   `up` saved (drift is reported, never overwritten) and deallocates.
-   Confirm `VM deallocated` and that `AllowSSHFromMe` is
+   **`vm.sh down`** refuses while a build runs on the VM (`--force`
+   skips only that check), puts the NSG back to what `up` saved (drift
+   is reported, never overwritten) and deallocates. Confirm
+   `VM deallocated` and that `AllowSSHFromMe` is
    `67.182.129.53/32, 131.107.0.0/16`.
 
-   `vm-run.sh` builds/tags the image by build-deps version, bind-mounts
-   this checkout's `build/cli.sh` (no image rebuild for script changes),
-   and refuses a second container on the same root. `cli.sh` also holds
-   a `flock` on the source tree: two concurrent `debs` runs on one tree
-   (2026-09-21) raced on ninja's `.rsp` files and failed with
-   `FileNotFoundError: ...lib.rsp` in `rustc_wrapper.py`.
-6. **Validate on Pi100 from the laptop with `scripts/pi-validate.sh`.**
-   There are two separate five-clip acceptance runs, each with its own
-   Build ID:
+   **`vm-run.sh`** builds/tags the image by build-deps version,
+   bind-mounts this checkout's `build/cli.sh` (no image rebuild for
+   script changes), and refuses a second container on the same root.
+   `cli.sh` also holds a `flock` on the source tree: two concurrent
+   `debs` runs on one tree (2026-09-21) raced on ninja's `.rsp` files
+   and failed with `FileNotFoundError: ...lib.rsp` in
+   `rustc_wrapper.py`.
 
-   ```bash
-   # a) raw binary: the smoke tarball, against the smoke-tarball `build id:`
-   scripts/pi-validate.sh --smoke out/chromium-<ver>-smoketest.tar.gz --build-id <smoke id>
-   # b) the 4 debs, against the Build ID `debs` STAGE 7 printed
-   #    (debs relinks, so it differs from the smoke id)
-   scripts/pi-validate.sh --debs <dir with exactly the 4 debs> --build-id <STAGE 7 id>
-   # c) after publishing: the release itself, sha256-verified
-   scripts/pi-validate.sh --tag chromium-<ver>-rptN-hevcM --build-id <STAGE 7 id>
-   ```
-
-   The password comes from `PI_PASSWORD` in the environment, never argv
-   (see the script header for the PowerShell wrapper). Each run gets a
-   run id `YYYYMMDDTHHMMSSZ-xxxx`, and its files land in
+   **`pi-validate.sh`** takes the password from `PI_PASSWORD` in the
+   environment, never argv (see the script header for the PowerShell
+   wrapper). The smoke and debs runs are separate five-clip acceptance
+   runs, each checked against its own Build ID. Each run gets a run id
+   `YYYYMMDDTHHMMSSZ-xxxx`, and its files land in
    `$CRH_STATE_DIR/pi-validate/RUN/` (`pi-validate.log`, `report.json`,
    `evidence.json`, `codecs.txt`, `holder.log`). A reused, non-empty
-   `--out` is refused. `RESULT: GOOD` (exit 0) requires 5/5 PASS,
+   `--out` is refused. `RESULT: GOOD` (exit 0) is printed last, only
+   after the Pi confirms teardown. It requires 5/5 PASS,
    `software_fallback_hits` 0 and `/dev/video19` on every clip, and a
    Build ID match for both the deb and the installed binary. Exit 1
    means broken or refused (wrong Build ID, bad metadata). Exit 2 means
@@ -230,7 +231,7 @@ re-base our patches onto it:
    A smoke run that doesn't fit next to the installed package is
    reported as PENDING (not a pass). Free space on the Pi and rerun it.
 
-   **Cleanup** is automatic. On exit, including Ctrl-C or a killed
+   **Pi cleanup** is automatic. On exit, including Ctrl-C or a killed
    laptop, the Pi holder stops the validator, restarts
    agora-player/agora-watchdog, deletes the apt caches the install
    regenerated, removes `/var/tmp/crh-validate/RUN` and releases the
@@ -238,12 +239,10 @@ re-base our patches onto it:
    `TEARDOWN FAILED`. If a holder died hard, the next run takes over its
    stale lock. A live lock is never broken except with `--break-lock`.
    To inspect: `ssh agora@192.168.1.100 bash /var/tmp/crh-validate/<RUN>/harness/pi-validate-remote.sh status`.
-   Delete smoke tarballs from the VM `out/` and the laptop afterwards.
-7. **Publish the validated debs** with
-   `scripts/publish-release.sh --notes-file notes.md ~/chromium154-57`
-   (derives the tag, requires a pushed HEAD, appends the sha256 block
-   `fetch_release.py` verifies against; try `--dry-run` first).
-8. **Update this document** with the new pinned version.
+
+   **`publish-release.sh`** derives the tag, requires a pushed HEAD and
+   appends the sha256 block `fetch_release.py` verifies against.
+6. **Update this document** with the new pinned version.
 
 ## Release versioning
 

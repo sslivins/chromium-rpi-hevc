@@ -166,6 +166,7 @@ root() {
 HPID=""
 RELEASED=0
 UNITS_FAILED=""
+REPORT_RESULT=0
 cleanup() {
     local rc=$?
     trap - EXIT INT TERM HUP
@@ -193,6 +194,14 @@ cleanup() {
         wait "$HPID" 2>/dev/null
     elif [ "${STAGED:-0}" = 1 ]; then
         pi "rm -rf $RUNDIR" </dev/null >/dev/null 2>&1   # never locked: only our harness copy
+    fi
+    # The verdict line comes last, after teardown is confirmed, from the final rc.
+    if [ "$REPORT_RESULT" = 1 ]; then
+        case "$rc" in
+            0) echo "RESULT: GOOD" ;;
+            1) echo "RESULT: BROKEN" ;;
+            *) echo "RESULT: COULD NOT TEST" ;;
+        esac
     fi
     rm -rf "$TMPD"
     PW=""
@@ -373,9 +382,5 @@ if [ "$pr" -ne 0 ]; then
     [ "$vr" -eq 0 ] && vr=1
 fi
 echo "report: $OUT/report.json   evidence: $OUT/evidence.json"
-case "$vr" in
-    0) echo "RESULT: GOOD" ;;
-    1) echo "RESULT: BROKEN" ;;
-    *) echo "RESULT: COULD NOT TEST" ;;
-esac
+REPORT_RESULT=1   # cleanup prints RESULT after the Pi confirms teardown
 exit "$vr"
