@@ -67,13 +67,13 @@ readonly PATCHES_DIR=/patches
 readonly STAMP_PATCH_FP="$SRC_DIR/.local-hevc-patch-fp"
 readonly STAMP_RULES_TAIL="$SRC_DIR/.local-hevc-rules-tail-applied"
 
-readonly CHROMIUM_VERSION_FULL="156.0.8078.129-1~deb13u1+rpt1"
-readonly CHROMIUM_VERSION_UPSTREAM="156.0.8078.129"
-readonly UPSTREAM_RELEASE_URL_DEFAULT="https://github.com/sslivins/chromium-rpi-hevc/releases/download/upstream-source-156.0.8078.129-1-deb13u1-rpt1"
-readonly SHA256_ORIG="bd06cfc09d9462afa0cdaeb753de5391785202231137c5bef608488d1b68544c"
-readonly SHA256_ORIG_PREGEN="8a65e3fb1429708874c6cf1aaa60cec1d6e276f0c36ad57099af109dff3929b6"
-readonly SHA256_DEBIAN="e2765a22f4603db21554362dd63789582022055afee5e8f2ee26592a412d01f2"
-readonly SHA256_DSC="5c47abc7040942b36b87faa547bbb88cb04353dca6d17408a6987fcb212d2adb"
+readonly CHROMIUM_VERSION_FULL="156.0.8078.159-1~deb13u1+rpt1"
+readonly CHROMIUM_VERSION_UPSTREAM="156.0.8078.159"
+readonly UPSTREAM_RELEASE_URL_DEFAULT="https://github.com/sslivins/chromium-rpi-hevc/releases/download/upstream-source-156.0.8078.159-1-deb13u1-rpt1"
+readonly SHA256_ORIG="669e554c97fea3caa129f78bc327971594884e7d50f172d41cca39e6532ce4d6"
+readonly SHA256_ORIG_PREGEN="ded612f277703cb9433bcfa429119e9fb8e4def29d0797c7b586fb3ee135a90f"
+readonly SHA256_DEBIAN="2fa9bed3b96e234314b86560c0d896a7f9a166fdd531560c362af498a35a8f10"
+readonly SHA256_DSC="d8e59aab31ba5f6ef2d0a3e8f8f9ef6b1650d1d7920789706d8961b925803f4d"
 
 # These are deliberately marker text; we both append them to debian/rules and
 # grep for them to detect whether the rules-tail has been applied.
